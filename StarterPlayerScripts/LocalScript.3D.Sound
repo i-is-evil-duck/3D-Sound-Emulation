@@ -1,0 +1,60 @@
+
+-- LocalScript: Auto3DSoundHandler
+-- you need https://github.com/boatbomber/3D-Sound-Emulation/tree/master script in ReplicatedStorage.SoundSystem3D
+-- Automatically applies the 3D Sound System to any sound ending with ".active"
+
+local SoundSystem3D = require(game.ReplicatedStorage:WaitForChild("SoundSystem3D"))
+
+-- Helper function to check if a sound is marked as active
+local function isActiveSound(sound)
+	return sound:IsA("Sound") and string.match(sound.Name, "%.active$")
+end
+
+-- Core setup function for a single sound
+local function setup3DSound(sound)
+	if not isActiveSound(sound) then return end
+
+	local parent = sound.Parent
+	local target = nil
+
+	-- Find something with a Position property
+	if parent:IsA("BasePart") then
+		target = parent
+	elseif parent:FindFirstChildWhichIsA("BasePart") then
+		target = parent:FindFirstChildWhichIsA("BasePart")
+	end
+
+	if not target then
+		warn("⚠️ No valid BasePart found for:", sound:GetFullName())
+		return
+	end
+
+	-- Get properties
+	local id = sound.SoundId
+	local looped = sound.Looped
+	local volume = sound.Volume
+	local speed = sound.PlaybackSpeed
+
+	-- Replace with 3D sound system
+	local newSound = SoundSystem3D:Create(id, target, looped)
+	newSound.Sound.Volume = volume
+	newSound.Sound.PlaybackSpeed = speed
+
+	-- Optional: destroy the old sound
+	sound:Destroy()
+end
+
+-- Initialize existing sounds
+for _, descendant in ipairs(workspace:GetDescendants()) do
+	if isActiveSound(descendant) then
+		setup3DSound(descendant)
+	end
+end
+
+-- Handle sounds added later
+workspace.DescendantAdded:Connect(function(desc)
+	if isActiveSound(desc) then
+		task.wait(0.1) -- small delay to ensure it's fully set up
+		setup3DSound(desc)
+	end
+end)
